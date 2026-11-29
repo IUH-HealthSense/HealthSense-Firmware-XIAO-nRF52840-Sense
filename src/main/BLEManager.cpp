@@ -115,11 +115,11 @@ void BLEManager_begin() {
   Bluefruit.autoConnLed(false);
   Bluefruit.setTxPower(4); // Max power +4dBm
 
-  // Lấy tên thiết bị từ MAC nRF52840 (đồng bộ tiền tố HuyWatch_ với Mobile App)
+  // Lấy tên thiết bị từ MAC nRF52840 (định dạng HealthSense_V2_XXXX đồng bộ với Mobile App)
   uint8_t mac[6];
   Bluefruit.getAddr(mac);
-  static char deviceName[20];
-  snprintf(deviceName, sizeof(deviceName), "HuyWatch_%02X%02X", mac[1], mac[0]);
+  static char deviceName[32];
+  snprintf(deviceName, sizeof(deviceName), "HealthSense_V2_%02X%02X", mac[1], mac[0]);
   Bluefruit.setName(deviceName);
 
   // Set Callbacks kết nối
