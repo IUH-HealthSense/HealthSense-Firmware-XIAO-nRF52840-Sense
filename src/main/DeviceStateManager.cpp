@@ -30,6 +30,10 @@ static DeviceMode currentMode = MODE_IDLE;
 static DeviceMode pendingMode = MODE_IDLE;
 static unsigned long lastModeChangeTime = 0;
 static unsigned long lastWearCheck = 0;
+static constexpr unsigned long BLE_CONNECT_MEASURE_DELAY_MS = 2000UL; // Chờ 2s sau khi kết nối BLE mới bắt đầu tự đo
+static bool wasBleConnected = false;
+static unsigned long bleConnectedAt = 0;
+static bool wearCheckPendingAfterConnect = false;
 static unsigned long screeningStartTime = 0;
 static unsigned long screeningEndTime = 0;
 static unsigned long ledWakeTime = 0;
@@ -110,6 +114,7 @@ void DeviceStateManager_handleBLECommand(const char* cmd) {
     } else if (strcmp(cmd, "CMD:START_WORKOUT") == 0 || strcmp(cmd, "CMD:WORKOUT_START") == 0) {
         lastWorkoutEndTime = 0;
         workoutPaused = false;
+        AccelManager_startStepCounting(); // Luôn reset số bước về 0 ngay cả khi đang ở sẵn MODE_WORKOUT (khớp ESP32-C3)
         DeviceStateManager_onEvent(EVT_BLE_START_WORKOUT);
     } else if (strcmp(cmd, "CMD:WORKOUT_PAUSE") == 0) {
         workoutPaused = true;
@@ -150,6 +155,9 @@ void DeviceStateManager_begin(uint8_t buttonPin, uint8_t accelVddPin, uint8_t vi
     pendingMode = MODE_TURN_ON;
     lastModeChangeTime = millis();
     lastWearCheck = 0;
+    wasBleConnected = false;
+    bleConnectedAt = 0;
+    wearCheckPendingAfterConnect = false;
     screeningStartTime = 0;
     screeningEndTime = 0;
     ledWakeTime = 0;
@@ -312,9 +320,25 @@ void DeviceStateManager_loop() {
         lastModeChangeTime = millis();
     }
 
+    bool bleConnected = BLEManager_isConnected();
+    if (bleConnected && !wasBleConnected) {
+        bleConnectedAt = millis();
+        wearCheckPendingAfterConnect = true;
+    } else if (!bleConnected && wasBleConnected) {
+        bleConnectedAt = 0;
+        wearCheckPendingAfterConnect = false;
+    }
+    wasBleConnected = bleConnected;
+
     if (currentMode == MODE_IDLE) {
-        if (!inWorkoutCooldown() && millis() - lastWearCheck >= 4000) {
-            lastWearCheck = millis();
+        unsigned long now = millis();
+        // Chỉ tự dò đeo tay và chuyển sang đo sau khi kết nối BLE đủ 2 giây; chưa kết nối thì giữ nguyên ở IDLE
+        if (bleConnected &&
+            !inWorkoutCooldown() &&
+            (now - bleConnectedAt >= BLE_CONNECT_MEASURE_DELAY_MS) &&
+            (wearCheckPendingAfterConnect || (now - lastWearCheck >= 4000))) {
+            wearCheckPendingAfterConnect = false;
+            lastWearCheck = now;
 
             PPGManager_wakeUp(MAX30101_INT_PIN);
             delay(50);

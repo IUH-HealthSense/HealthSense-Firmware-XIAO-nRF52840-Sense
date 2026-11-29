@@ -229,13 +229,13 @@ void PPGManager_process() {
         }
       }
 
-      // LOG CSV: millis,ir,red,bpm,spo2,green (cột cuối thay motion bằng green raw)
-      if (Serial) {
-        Serial.printf("%lu,%lu,%lu,%u,%u,%lu\n",
-                      (unsigned long)millis(), (unsigned long)irValue,
-                      (unsigned long)redValue, finalBPM, finalSpO2,
-                      (unsigned long)greenValue);
-      }
+      // LOG CSV: millis,ir,red,bpm,spo2,green (tạm comment để tiết kiệm pin và đỡ ngập Serial khi đo)
+      // if (Serial) {
+      //   Serial.printf("%lu,%lu,%lu,%u,%u,%lu\n",
+      //                 (unsigned long)millis(), (unsigned long)irValue,
+      //                 (unsigned long)redValue, finalBPM, finalSpO2,
+      //                 (unsigned long)greenValue);
+      // }
     }
     particleSensor.nextSample();
   }
